@@ -1,5 +1,5 @@
 {
-  "updated": "2026-11-27",
+  "updated": "2026-11-30",
   "_how_to_edit": "Додавайте посилання у потрібну групу: {\"title\": \"Назва\", \"url\": \"https://...\", \"desc\": \"Коротко: для чого і кому\"}. Нову групу — новим об'єктом у groups. Видимість: \"modes\": [\"top\"] — тільки ТОП-дашборд, [\"mid\"] — тільки Мідл, без поля — обидва. Працює і для групи, і для окремого посилання. Інша назва/опис групи для версії: \"name_by_mode\": {\"top\": \"...\"}, \"desc_by_mode\": {\"top\": \"...\"}. Після push дашборд оновиться з наступним запуском GitHub Actions.",
   "groups": [
     {
@@ -36,6 +36,16 @@
           "desc": "Зміни, вага, НФ, простої — лінії 7–10"
         },
         {
+          "title": "Журнал · Локація 3",
+          "url": "https://docs.google.com/spreadsheets/d/13rSHX4DHMTOZIgBP8U5NbOoD-zo7qu0TWRtYef1HwGo/edit",
+          "desc": "Зміни, вага, НФ, простої — лінії 11–13"
+        },
+        {
+          "title": "Журнал · Локація 4",
+          "url": "https://docs.google.com/spreadsheets/d/12P0Ge7LpPIixIxtrAgpvVZoF4a8yP78B7f6JkDtZpFY/edit",
+          "desc": "Зміни, вага, НФ, простої — лінії 14–16"
+        },
+        {
           "title": "Журнал сировини · Локація 1",
           "url": "https://docs.google.com/spreadsheets/d/1hggfeKsGx1R18aKadeK9wl62gQvxH7kuqk8-yhKIbvU/edit",
           "desc": "Прихід і витрата сировини"
@@ -49,6 +59,11 @@
           "title": "План розвитку виробництва",
           "url": "https://docs.google.com/spreadsheets/d/1jAA_ayMFJ4FkbauamjWaeXi2bdwkcaYw0y8Hz13uirI/edit",
           "desc": "Нові лінії та локації"
+        },
+        {
+          "title": "Планування · Склад · Сировина",
+          "url": "https://drukarplanning-glitch.github.io/filament-plan/#stock",
+          "desc": "План ліній, замовлення, залишки складу і сировини (вхід за обліковим записом)"
         }
       ]
     },

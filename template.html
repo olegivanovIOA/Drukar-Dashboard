@@ -1,7 +1,9 @@
 <!DOCTYPE html>
 <html lang="uk">
 <head>
-<!-- BUILD: 2026-11-27 14:20 — Продажі: картка «Звірка продажів · Журнал відвантажень ↔ P&L» (RECON_DATA, лише ТОП; клієнти знеособлені: Клієнт 1 / Клієнт 2), червоним — розбіжність >2%.
+<!-- BUILD: 2026-11-30 16:00 — Локація 4 (лінії 14–16): LOC_LINE_RANGES, фільтри Лок.4 / Л14–16 (виробництво по днях, завантаженість, тижневий аналіз, Лінії — також додано ЛОК. 3), кольори ліній, бейдж lb-loc4, НОРМЫ Лок4, DOWNTIME_LOCATIONS/WA_SOURCES.
+     BUILD: 2026-11-27 15:30 — мобільна верстка (календар, звірка), FIN_PROFIT з P&L, знеособлення клієнтів.
+     BUILD: 2026-11-27 14:20 — Продажі: картка «Звірка продажів · Журнал відвантажень ↔ P&L» (RECON_DATA, лише ТОП; клієнти знеособлені: Клієнт 1 / Клієнт 2), червоним — розбіжність >2%.
      BUILD: 2026-11-27 14:10 — Фінанси: примітка під «Собівартість 1 кг» (COST_NOTES з cost_1c.json — калькуляція 1С).
      BUILD: 2026-11-27 13:40 — виправлено «wLabels is not defined»: прибрано осиротілий код графіків waPlasticKgChart/waPlasticCoilsChart (без canvas, поза функцією waRender). Ресурси: анімована схема «Процес виробництва філаменту» (як на 3drukar.com/#process, блок dkp-*), посилання на сайт 3drukar.com у групі «Маркетинг» (resources.json).
      BUILD: 2026-09-30 20:10 — усе виробниче — з журналів (djLoad з перевіркою колонок за вмістом): День/Ніч, PETG/PLA, тижневі теплокарти, понеділковий аналіз, Оператори (внесок = «Эффективность»×продукція блоку, старші зміни); _AllData_Product не читається; банер лише при зламаній структурі журналу; Фінанси — підписи собівартості без накладань.
@@ -24,6 +26,7 @@ var LOC_LINE_RANGES = [
   { loc: 1, from: 1,  to: 6  },   // Локація 1
   { loc: 2, from: 7,  to: 10 },   // Локація 2
   { loc: 3, from: 11, to: 13 },   // Локація 3 (з 07.11.2026)
+  { loc: 4, from: 14, to: 16 },   // Локація 4 (з 30.11.2026)
 ];
 function locOfLine(ln){
   var m = String(ln == null ? '' : ln).match(/\d+/); var n = m ? parseInt(m[0], 10) : 0;
@@ -128,6 +131,7 @@ function allLocLines(){ var out = []; LOC_LINE_RANGES.forEach(function(r){ out =
   .lb-loc1{color:var(--accent2);border:1px solid rgba(71,180,255,.35);background:rgba(71,180,255,.07)}
   .lb-loc2{color:#c084fc;border:1px solid rgba(192,132,252,.35);background:rgba(192,132,252,.07)}
   .lb-loc3{color:#34d399;border:1px solid rgba(52,211,153,.35);background:rgba(52,211,153,.07)}
+  .lb-loc4{color:#fb923c;border:1px solid rgba(251,146,60,.35);background:rgba(251,146,60,.07)}
   .lines-loading{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:50px;gap:14px;color:var(--muted);font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:1px}
   .lines-spinner{width:36px;height:36px;border:2px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:lspin .7s linear infinite}
   @keyframes lspin{to{transform:rotate(360deg)}}
@@ -1025,6 +1029,7 @@ function allLocLines(){ var out = []; LOC_LINE_RANGES.forEach(function(r){ out =
             <button class="topn-btn" onclick="utilSetLoc('1',this)" style="font-size:9px">Лок. 1</button>
             <button class="topn-btn" onclick="utilSetLoc('2',this)" style="font-size:9px">Лок. 2</button>
             <button class="topn-btn" onclick="utilSetLoc('3',this)" style="font-size:9px">Лок. 3</button>
+            <button class="topn-btn" onclick="utilSetLoc('4',this)" style="font-size:9px">Лок. 4</button>
           </div>
           <div style="width:1px;height:16px;background:var(--border);flex-shrink:0"></div>
           <span style="font-family:'IBM Plex Mono',monospace;font-size:9px;color:var(--muted);white-space:nowrap">ЛІНІЯ:</span>
@@ -1076,7 +1081,7 @@ function allLocLines(){ var out = []; LOC_LINE_RANGES.forEach(function(r){ out =
     </div>
     <div id="heatmapWrap"></div>
     <div style="margin-top:6px;font-family:'IBM Plex Mono',monospace;font-size:8px;color:var(--muted);line-height:1.8">
-      ℹ ЛІНІЯ 5 — з груд. 2025 &nbsp;|&nbsp; ЛІНІЯ 6 — зі січня 2026 &nbsp;|&nbsp; ЛІНІЯ 7 — з березня 2026 &nbsp;|&nbsp; ЛІНІЯ 8 — з березня 2026 &nbsp;|&nbsp; ЛІНІЯ 9 — з травня 2026 &nbsp;|&nbsp; ЛІНІЯ 10 — з травня 2026 &nbsp;|&nbsp; ЛІНІЯ 11–13 (Локація 3) — з 07.11.2026
+      ℹ ЛІНІЯ 5 — з груд. 2025 &nbsp;|&nbsp; ЛІНІЯ 6 — зі січня 2026 &nbsp;|&nbsp; ЛІНІЯ 7 — з березня 2026 &nbsp;|&nbsp; ЛІНІЯ 8 — з березня 2026 &nbsp;|&nbsp; ЛІНІЯ 9 — з травня 2026 &nbsp;|&nbsp; ЛІНІЯ 10 — з травня 2026 &nbsp;|&nbsp; ЛІНІЯ 11–13 (Локація 3) — з 07.11.2026 &nbsp;|&nbsp; ЛІНІЯ 14–16 (Локація 4) — з кінця листопада 2026
     </div>
   </div>
 
@@ -1098,6 +1103,7 @@ function allLocLines(){ var out = []; LOC_LINE_RANGES.forEach(function(r){ out =
       <button class="topn-btn" onclick="waSetLoc('1',this)" style="font-size:10px">Локація 1</button>
       <button class="topn-btn" onclick="waSetLoc('2',this)" style="font-size:10px">Локація 2</button>
       <button class="topn-btn" onclick="waSetLoc('3',this)" style="font-size:10px">Локація 3</button>
+      <button class="topn-btn" onclick="waSetLoc('4',this)" style="font-size:10px">Локація 4</button>
     </div>
     <div style="width:1px;height:20px;background:var(--border);flex-shrink:0"></div>
     <span style="font-family:'IBM Plex Mono',monospace;font-size:9px;letter-spacing:1.5px;color:var(--muted);white-space:nowrap">ЛІНІЯ:</span>
@@ -1599,6 +1605,7 @@ function allLocLines(){ var out = []; LOC_LINE_RANGES.forEach(function(r){ out =
         <button class="month-btn" onclick="setDailyFilter('loc1',this)">Лок.1</button>
         <button class="month-btn" onclick="setDailyFilter('loc2',this)">Лок.2</button>
         <button class="month-btn" onclick="setDailyFilter('loc3',this)">Лок.3</button>
+        <button class="month-btn" onclick="setDailyFilter('loc4',this)">Лок.4</button>
         <span style="width:1px;height:20px;background:var(--border);margin:0 2px;align-self:center"></span>
         <button class="month-btn" onclick="setDailyFilter('1',this)">Л1</button>
         <button class="month-btn" onclick="setDailyFilter('2',this)">Л2</button>
@@ -1615,6 +1622,10 @@ function allLocLines(){ var out = []; LOC_LINE_RANGES.forEach(function(r){ out =
         <button class="month-btn" onclick="setDailyFilter('11',this)">Л11</button>
         <button class="month-btn" onclick="setDailyFilter('12',this)">Л12</button>
         <button class="month-btn" onclick="setDailyFilter('13',this)">Л13</button>
+        <span style="width:1px;height:20px;background:var(--border);margin:0 2px;align-self:center"></span>
+        <button class="month-btn" onclick="setDailyFilter('14',this)">Л14</button>
+        <button class="month-btn" onclick="setDailyFilter('15',this)">Л15</button>
+        <button class="month-btn" onclick="setDailyFilter('16',this)">Л16</button>
       </div>
     </div>
     <div style="position:relative;height:300px">
@@ -1655,6 +1666,8 @@ function allLocLines(){ var out = []; LOC_LINE_RANGES.forEach(function(r){ out =
     <button class="topn-btn active" onclick="lSelectAllLines(this)" id="lLineAll" style="font-size:10px">ВСІ</button>
     <button class="topn-btn" onclick="lSelectLocLines('1',this)" style="font-size:10px">ЛОК. 1</button>
     <button class="topn-btn" onclick="lSelectLocLines('2',this)" style="font-size:10px">ЛОК. 2</button>
+    <button class="topn-btn" onclick="lSelectLocLines('3',this)" style="font-size:10px">ЛОК. 3</button>
+    <button class="topn-btn" onclick="lSelectLocLines('4',this)" style="font-size:10px">ЛОК. 4</button>
     <div style="width:1px;height:20px;background:var(--border);margin:0 4px"></div>
     <div id="lLineCheckboxes" style="display:flex;gap:6px;flex-wrap:wrap">
       <!-- Заповнюється динамічно після завантаження даних -->
@@ -5004,7 +5017,7 @@ function lRenderResults(filtered, errors) {
       shiftRecords.forEach(x => { if (!lAbsRecord || x.weight > lAbsRecord.weight) lAbsRecord = Object.assign({line, loc}, x); });
     }
     const sorted = shiftRecords.sort((a,b)=>b.weight-a.weight).slice(0,lTopN);
-    const lc = loc.includes('3') ? 'loc3' : loc.includes('2') ? 'loc2' : 'loc1';
+    const lc = loc.includes('4') ? 'loc4' : loc.includes('3') ? 'loc3' : loc.includes('2') ? 'loc2' : 'loc1';
     html += `<div class="line-block">
       <div class="line-block-hdr">
         <span class="lname">${line}</span>
@@ -5792,6 +5805,7 @@ async function loadNormsFromSheets(){
   const sid1 = '1SewXdbiFVIUPCESo5XDrRzvvG5rut4vuQTDyBDg3qp4';
   const sid2 = '1NJkxtyha_oSpeaB7Jzmf440-kOF2gHBB0xsaMfKPRsI';
   const sid3 = '13rSHX4DHMTOZIgBP8U5NbOoD-zo7qu0TWRtYef1HwGo';   // 🆕 09.11.2026 Лок3
+  const sid4 = '12P0Ge7LpPIixIxtrAgpvVZoF4a8yP78B7f6JkDtZpFY';   // 🆕 30.11.2026 Лок4
   try {
     async function fetchCSV(sid, sheet){
       const url=`https://docs.google.com/spreadsheets/d/${sid}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(sheet)}`;
@@ -5821,7 +5835,7 @@ async function loadNormsFromSheets(){
       }
       return result;
     }
-    const [r1,r2,r3]=await Promise.all([fetchCSV(sid1,'НОРМЫ'),fetchCSV(sid2,'НОРМЫ'),fetchCSV(sid3,'НОРМЫ')]);
+    const [r1,r2,r3,r4]=await Promise.all([fetchCSV(sid1,'НОРМЫ'),fetchCSV(sid2,'НОРМЫ'),fetchCSV(sid3,'НОРМЫ'),fetchCSV(sid4,'НОРМЫ')]);
     const n1=parseNormsRows(r1), n2=parseNormsRows(r2), n3=parseNormsRows(r3);
     // Merge n1 і n2 — обидва словники вже містять найсвіжіші норми по даті
     // Просто об'єднуємо (якщо лінія в обох — беремо з n2 як "новіший" журнал для лок2)
@@ -5933,9 +5947,10 @@ function renderDailyChart(){
   var data=window._dailyRawData;
   if(!data||!canvas) return;
 
-  var LOC1=linesOfLoc(1), LOC2=linesOfLoc(2), LOC3=linesOfLoc(3);
+  var LOC1=linesOfLoc(1), LOC2=linesOfLoc(2), LOC3=linesOfLoc(3), LOC4=linesOfLoc(4);
   var CLRS={
     'ЛІНІЯ 11':'#14b8a6','ЛІНІЯ 12':'#f59e0b','ЛІНІЯ 13':'#6366f1',
+    'ЛІНІЯ 14':'#fb923c','ЛІНІЯ 15':'#22d3ee','ЛІНІЯ 16':'#d946ef',
     'ЛІНІЯ 1':'#2563eb','ЛІНІЯ 2':'#0ea5e9','ЛІНІЯ 3':'#06b6d4',
     'ЛІНІЯ 4':'#10b981','ЛІНІЯ 5':'#eab308','ЛІНІЯ 6':'#f97316',
     'ЛІНІЯ 7':'#a855f7','ЛІНІЯ 8':'#ec4899','ЛІНІЯ 9':'#ef4444','ЛІНІЯ 10':'#84cc16'
@@ -5949,8 +5964,8 @@ function renderDailyChart(){
   if(!allDates.length) return;
 
   // Визначаємо набір ліній
-  var isMulti = (filter==='loc1'||filter==='loc2'||filter==='loc3');
-  var lineSet = filter==='loc1'?LOC1:filter==='loc2'?LOC2:filter==='loc3'?LOC3:
+  var isMulti = (filter==='loc1'||filter==='loc2'||filter==='loc3'||filter==='loc4');
+  var lineSet = filter==='loc1'?LOC1:filter==='loc2'?LOC2:filter==='loc3'?LOC3:filter==='loc4'?LOC4:
                 filter==='all'?null:['ЛІНІЯ '+filter];
 
   // Для single/all — обрізаємо дати з початку активності
@@ -6038,7 +6053,7 @@ function renderDailyChart(){
   var sub=document.getElementById('dailyChartSubtitle');
   if(sub){
     var fl=filter==='all'?'всі лінії':filter==='loc1'?'Локація 1':
-           filter==='loc2'?'Локація 2':filter==='loc3'?'Локація 3':'Лінія '+filter;
+           filter==='loc2'?'Локація 2':filter==='loc3'?'Локація 3':filter==='loc4'?'Локація 4':'Лінія '+filter;
     sub.textContent='кг/день · '+new Date().getFullYear()+' · '+fl;
   }
 
@@ -6475,6 +6490,7 @@ window._utilLineFilter = 'all';
 const UTIL_LOC1 = linesOfLoc(1);
 const UTIL_LOC2 = linesOfLoc(2);
 const UTIL_LOC3 = linesOfLoc(3);   // 🆕 09.11.2026
+const UTIL_LOC4 = linesOfLoc(4);   // 🆕 30.11.2026
 
 function utilSetLoc(val, btn) {
   window._utilLocFilter  = val;
@@ -7494,6 +7510,7 @@ var DOWNTIME_LOCATIONS = [
   { id: 1, name: 'Локація 1', sheetId: '1SewXdbiFVIUPCESo5XDrRzvvG5rut4vuQTDyBDg3qp4', sheetName: 'Журнал.Локация1' },
   { id: 2, name: 'Локація 2', sheetId: '1NJkxtyha_oSpeaB7Jzmf440-kOF2gHBB0xsaMfKPRsI', sheetName: 'Журнал.Локация2' },
   { id: 3, name: 'Локація 3', sheetId: '13rSHX4DHMTOZIgBP8U5NbOoD-zo7qu0TWRtYef1HwGo', sheetName: 'Журнал.Локация3' },
+  { id: 4, name: 'Локація 4', sheetId: '12P0Ge7LpPIixIxtrAgpvVZoF4a8yP78B7f6JkDtZpFY', sheetName: 'Журнал.Локация4' },   // 🆕 30.11.2026
 ];
 
 // ══════════════════════════════════════════════════════════════════
@@ -8844,6 +8861,7 @@ var WA_SOURCES = [
   { locId:'1', locName:'Локація 1', sheetId:'1SewXdbiFVIUPCESo5XDrRzvvG5rut4vuQTDyBDg3qp4', sheet:'Журнал.Локация1' },
   { locId:'2', locName:'Локація 2', sheetId:'1NJkxtyha_oSpeaB7Jzmf440-kOF2gHBB0xsaMfKPRsI', sheet:'Журнал.Локация2' },
   { locId:'3', locName:'Локація 3', sheetId:'13rSHX4DHMTOZIgBP8U5NbOoD-zo7qu0TWRtYef1HwGo', sheet:'Журнал.Локация3' },
+  { locId:'4', locName:'Локація 4', sheetId:'12P0Ge7LpPIixIxtrAgpvVZoF4a8yP78B7f6JkDtZpFY', sheet:'Журнал.Локация4' },   // 🆕 30.11.2026
 ];
 
 window._waRaw       = [];   // [{date,week,year,locId,line,vid,kg,prod,nf,brak,coils,packed}]

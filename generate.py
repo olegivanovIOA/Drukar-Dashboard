@@ -3,6 +3,7 @@ generate.py — читает Google Sheets → генерирует index.html
 Поддерживает данные за любой месяц с Ноябрь 2025 по Декабрь 2026.
 Таблицы должны быть публичными (Поділитися → Всі з посиланням → Переглядач).
 
+BUILD: 2026-11-30 16:00 — Локація 4 (лінії 14–16): LINES_SHEET_ID4 у JOURNAL_SOURCES і НОРМЫ.
 BUILD: 2026-11-27 15:50 — Фінанси 2026 (дохід/витрати/чистий прибуток) з P&L; FIN_PROFIT більше не захардкоджений у шаблоні.
 BUILD: 2026-11-27 15:30 — mask_client_names(): назви клієнтів на сторінці → «Клієнт 1/2»; у звірці Easy → «Юрособа 3»; мобільна верстка.
 BUILD: 2026-11-27 14:20 — звірка Журнал відвантажень ↔ P&L по місяцях (build_recon → RECON_DATA, лише ТОП): Клієнт 2↔Юрособа 3, Клієнт 1+Роздріб↔ТОВ+ФОП, Разом↔Доходи, поріг 2%.
@@ -42,6 +43,7 @@ SHEET_ID2     = os.environ.get("SHEET_ID2",     "1NJkxtyha_oSpeaB7Jzmf440-kOF2gH
 LINES_SHEET_ID  = os.environ.get("LINES_SHEET_ID",  "1SewXdbiFVIUPCESo5XDrRzvvG5rut4vuQTDyBDg3qp4")
 LINES_SHEET_ID2 = os.environ.get("LINES_SHEET_ID2", "1NJkxtyha_oSpeaB7Jzmf440-kOF2gHBB0xsaMfKPRsI")
 LINES_SHEET_ID3 = os.environ.get("LINES_SHEET_ID3", "13rSHX4DHMTOZIgBP8U5NbOoD-zo7qu0TWRtYef1HwGo")  # 🆕 09.11.2026: Журнал Лок3 (лінії 11–13)
+LINES_SHEET_ID4 = os.environ.get("LINES_SHEET_ID4", "12P0Ge7LpPIixIxtrAgpvVZoF4a8yP78B7f6JkDtZpFY")  # 🆕 30.11.2026: Журнал Лок4 (лінії 14–16)
 CALC_SHEET_ID = os.environ.get("CALC_SHEET_ID", "1U8dZJ_2niv5eYp0VGHvUHThQP6Ts4WaxeR10SEKIBvM")
 STRATEGY_SHEET_ID = os.environ.get("STRATEGY_SHEET_ID", "1ASrf0kKP_0uIBdLCB__hoYp6GPjW5bNyzauMIDcbSWk")
 STRATEGY_FILE = "Друкар_стратегия_2026.xlsx"
@@ -886,6 +888,12 @@ def parse_production_from_journals(rows_list):
     today = _date.today()
     for loc_idx, rows in enumerate(rows_list, start=1):
         if not rows or len(rows) < 3:
+            continue
+        # 🆕 30.11.2026: журнал нової локації ще не заповнений (лише заготовки рядків без дат) —
+        # це не «зміна структури», тож без помилки/банера, просто пропускаємо.
+        if not any(re.match(r'^\s*(\d{1,2}[./]\d{1,2}[./]\d{4}|\d{4}-\d{2}-\d{2}|4\d{4}(?:[.,]\d+)?)\s*$', _cell(r[0]))
+                   for r in rows[2:] if r):
+            print(f"  Журнал Лок{loc_idx}: ще немає записів з датою — пропущено")
             continue
         jc, jerr = detect_journal_cols(rows, f'Журнал Лок{loc_idx}')
         if jerr:
@@ -3014,6 +3022,7 @@ if __name__ == '__main__':
         (LINES_SHEET_ID,  "Журнал.Локация1"),
         (LINES_SHEET_ID2, "Журнал.Локация2"),
         (LINES_SHEET_ID3, "Журнал.Локация3"),   # 🆕 09.11.2026
+        (LINES_SHEET_ID4, "Журнал.Локация4"),   # 🆕 30.11.2026 (лінії 14–16)
     ]
     journal_rows_list = []
     for _jid, _jsheet in JOURNAL_SOURCES:
@@ -3400,9 +3409,9 @@ if __name__ == '__main__':
                 print(f"  ⚠ HM {_lbl}: сума по лініях {_hm:,.0f} кг ≠ виробництво {_tot:,.0f} кг")
     except Exception as _e:
         print(f"  HM check skipped: {_e}")
-    # Норми з усіх журналів (НОРМЫ Лок1 — лінії 1–6, Лок2 — 7–10, Лок3 — 11–13)
+    # Норми з усіх журналів (НОРМЫ Лок1 — лінії 1–6, Лок2 — 7–10, Лок3 — 11–13, Лок4 — 14–16)
     line_norms = {}
-    for _nsid, _nlbl in ((LINES_SHEET_ID, 'Лок1'), (LINES_SHEET_ID2, 'Лок2'), (LINES_SHEET_ID3, 'Лок3')):
+    for _nsid, _nlbl in ((LINES_SHEET_ID, 'Лок1'), (LINES_SHEET_ID2, 'Лок2'), (LINES_SHEET_ID3, 'Лок3'), (LINES_SHEET_ID4, 'Лок4')):
         try:
             _n = parse_norms(fetch_csv(_nsid, 'НОРМЫ'))
             for _ln, _vids in _n.items():
