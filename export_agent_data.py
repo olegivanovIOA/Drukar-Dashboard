@@ -171,7 +171,11 @@ def export(data: dict, sales: dict | None, okr: dict | None, hm_labels, hm_data,
         for i, ym in enumerate(month_order):
             row = {"month": ym, "income": _at(data.get("income"), i), "expenses": _at(data.get("expenses"), i),
                    "profit": _at(data.get("profit"), i), "cost_petg_kg": _at(data.get("cost_petg_kg"), i),
-                   "cost_pla_kg": _at(data.get("cost_pla_kg"), i)}
+                   "cost_pla_kg": _at(data.get("cost_pla_kg"), i),
+                   # 🆕 2026-12-04 b: cost_*_kg — ПОВНА собівартість 1 кг (без ПДВ, лише закриті місяці) з бази калькулятора;
+                   # *_materials — лише гранула + барвник + упаковка
+                   "cost_petg_kg_materials": _at((data.get("cost_chart") or {}).get("mat_petg"), i),
+                   "cost_pla_kg_materials": _at((data.get("cost_chart") or {}).get("mat_pla"), i)}
             if any(v is not None for k, v in row.items() if k != "month"):
                 months.append(row)
         sm = s.get("sales_months") or []

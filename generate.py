@@ -3,6 +3,10 @@ generate.py — читает Google Sheets → генерирует index.html
 Поддерживает данные за любой месяц с Ноябрь 2025 по Декабрь 2026.
 Таблицы должны быть публичными (Поділитися → Всі з посиланням → Переглядач).
 
+BUILD: 2026-12-04 b — 1) рядки P&L шукаються за НАЗВОЮ (pnl_label_row), а не за будь-якою клітинкою: «Прибуток»
+       (FIN_PROFIT, KPI «Огляду», finance.json) брав рядок «ПДВ _Easy» (у його примітці є «Чистий прибуток»).
+       2) «Собівартість 1 кг» = ПОВНА з бази калькулятора (cost_kg_from_base; KPI — лише закриті міс.), матеріали —
+       пунктиром, 1С (cost_1c.json) — точками для звірки, без підміни місяців.
 BUILD: 2026-12-04 — калькулятор собівартості 1 кг: load_cost_base() читає прихований лист _Cost_Base з P&L
        (його пише ПнЛ-скрипт щоночі) → COST_BASE (лише index.html/ТОП, у middle — []) і finance.json → cost_calc.
 BUILD: 2026-11-30 16:00 — Локація 4 (лінії 14–16): LINES_SHEET_ID4 у JOURNAL_SOURCES і НОРМЫ.
@@ -2561,9 +2565,11 @@ def parse_hr_turnover(rows):
 
 COST_1C_FILE = "cost_1c.json"
 
-def apply_cost_1c(data):
+def apply_cost_1c(data, markers_only=False):
     """🆕 2026-11-27: собівартість 1 кг з калькуляції 1С (cost_1c.json) поверх P&L 2026.
-    null у файлі = прибрати значення місяця (не перераховано). Повертає список приміток."""
+    null у файлі = прибрати значення місяця (не перераховано). Повертає список приміток.
+    🆕 2026-12-04: markers_only=True (є база калькулятора) — 1С НЕ підміняє місяці, а йде окремими точками
+    data['cost_1c_petg'/'cost_1c_pla'] для звірки (інша методика: без ЗП, з ЗВВ і амортизацією)."""
     notes = []
     try:
         with open(COST_1C_FILE, 'r', encoding='utf-8') as fh:
@@ -2577,14 +2583,16 @@ def apply_cost_1c(data):
         if ym not in MONTH_ORDER:
             continue
         i = MONTH_ORDER.index(ym); m = months[ym] or {}
-        for key, arr in (('petg', 'cost_petg_kg'), ('pla', 'cost_pla_kg')):
+        for key, arr in ((('petg', 'cost_1c_petg'), ('pla', 'cost_1c_pla')) if markers_only else
+                         (('petg', 'cost_petg_kg'), ('pla', 'cost_pla_kg'))):
             if key in m:
                 if not data.get(arr): data[arr] = [None] * MONTH_COUNT
                 v = m[key]
                 data[arr][i] = round(float(v), 2) if v is not None else None
         if m.get('note'):
             notes.append(str(m['note']))
-    print(f"  Собівартість 1С: {sorted(months)} → PETG {data.get('cost_petg_kg')} · PLA {data.get('cost_pla_kg')}")
+    _kp, _kl = ('cost_1c_petg', 'cost_1c_pla') if markers_only else ('cost_petg_kg', 'cost_pla_kg')
+    print(f"  Собівартість 1С{' (точки для звірки)' if markers_only else ''}: {sorted(months)} → PETG {data.get(_kp)} · PLA {data.get(_kl)}")
     return notes
 
 
@@ -2661,6 +2669,79 @@ def load_cost_base():
     out.sort(key=lambda x: (x['vat'], x['idx']))
     print(f"  {COST_BASE_SHEET}: {len(out)} рядків ({sorted({r['idx'] for r in out})})")
     return out
+
+
+COST_PACK = (('pSpool', 1.0), ('pBox', 1 / 3), ('pBag', 1.0), ('pGel', 1.0), ('pLabel', 1.0))
+
+
+def cost_kg_from_base(base, idx, plastic, full=True, vat='без ПДВ', spool_kg=3.0):
+    """Собівартість 1 кг за місяць idx: full=True — повна (усі статті), False — лише матеріали
+    (гранула + барвник + упаковка на котушку 3 кг, як «ЦІНА ВИРОБЛЕНО» у P&L). None — якщо пластик не вироблявся."""
+    rows = [r for r in base if r.get('vat') == vat and int(r.get('idx') or 0) == idx]
+    if not rows:
+        return None
+    S = lambda k: sum(float(r.get(k) or 0) for r in rows)
+    def avg(k):
+        v = [float(r.get(k) or 0) for r in rows if float(r.get(k) or 0) > 0]
+        return sum(v) / len(v) if v else 0.0
+    is_p = plastic == 'PETG'
+    kgk = 'kgP' if is_p else 'kgL'
+    kpl, ktot = S(kgk), S('kgP') + S('kgL')
+    if kpl <= 0:
+        return None
+    price = sum(float(r.get('pGranP' if is_p else 'pGranL') or 0) * float(r.get(kgk) or 0) for r in rows) / kpl
+    gran = avg('normGranP' if is_p else 'normGranL') * price
+    dye = avg('normDyeP' if is_p else 'normDyeL') * avg('pDye')
+    pack = sum(q * avg(k) for k, q in COST_PACK) / spool_kg
+    if not full:
+        return round(gran + dye + pack, 2)
+    losses = (S('wP' if is_p else 'wL') + S('nfP' if is_p else 'nfL')) / kpl * (gran + dye)
+    over = sum(S(k) for k in ('logSyr', 'zpVyr', 'elektro', 'komun', 'orenda', 'zvv', 'amort', 'adm', 'zbut')) / ktot
+    return round(gran + dye + pack + losses + over, 2)
+
+
+def apply_cost_from_base(data):
+    """🆕 2026-12-04: «Собівартість 1 кг» з бази калькулятора замість «ЦІНИ ВИРОБЛЕНО» P&L (лише матеріали) з підміною 1С.
+    cost_petg_kg / cost_pla_kg (KPI «Огляду», finance.json) — ПОВНА собівартість, лише ЗАКРИТІ місяці (status done);
+    cost_chart — для графіка на «Фінансах»: повна (і незакриті місяці — блідо), матеріали, точки 1С."""
+    base = data.get('cost_base') or []
+    if not base:
+        return False
+    st = {int(r['idx']): r.get('status') for r in base if r.get('vat') == 'без ПДВ'}
+    ch = {k: [None] * MONTH_COUNT for k in ('full_petg', 'full_pla', 'mat_petg', 'mat_pla')}
+    ch['partial'] = [False] * MONTH_COUNT
+    data['cost_petg_kg'] = [None] * MONTH_COUNT
+    data['cost_pla_kg'] = [None] * MONTH_COUNT
+    for i, ym in enumerate(MONTH_ORDER):
+        if not ym.startswith('2026-'):
+            continue
+        idx = int(ym[5:7])
+        if idx not in st:
+            continue
+        ch['partial'][i] = st[idx] != 'done'
+        for pl, key in (('PETG', 'petg'), ('PLA', 'pla')):
+            f = cost_kg_from_base(base, idx, pl, True)
+            ch['full_' + key][i] = f
+            ch['mat_' + key][i] = cost_kg_from_base(base, idx, pl, False)
+            if st[idx] == 'done':
+                data['cost_%s_kg' % key][i] = f
+    data['cost_chart'] = ch
+    print(f"  Собівартість з бази калькулятора (повна, закриті міс.): PETG {data['cost_petg_kg']} · PLA {data['cost_pla_kg']}")
+    return True
+
+
+def pnl_label_row(rows, prefixes, exact=False):
+    """🆕 2026-12-04: рядок P&L за НАЗВОЮ (колонка B; якщо порожня — A), а не за будь-якою клітинкою:
+    get_row() ловив примітки («не впливає на Чистий прибуток» у рядку ПДВ_Easy → «прибуток» = ПДВ_Easy)."""
+    for row in rows:
+        if not row:
+            continue
+        lab = str(row[1] if len(row) > 1 and str(row[1]).strip() else row[0]).strip().lower()
+        lab = re.sub(r'\s+', ' ', lab)
+        for p in prefixes:
+            if (lab == p) if exact else lab.startswith(p):
+                return row
+    return None
 
 
 def build_recon(pnl, jr):
@@ -3047,6 +3128,8 @@ def generate(data, calc, calc_ext, sales=None, okr=None, hm_labels=None, hm_data
         '{{RECON_DATA}}': _jd(data.get('recon') or [] if mode == 'top' else []),
         '{{COST_NOTES}}': _jd(data.get('cost_notes') or []),
         '{{COST_BASE}}': _jd(data.get('cost_base') or [] if mode == 'top' else []),   # 🆕 калькулятор собівартості (лише ТОП)
+        '{{COST_CHART}}': _jd({**(data.get('cost_chart') or {}), 'c1_petg': data.get('cost_1c_petg'),
+                               'c1_pla': data.get('cost_1c_pla')} if mode == 'top' and data.get('cost_chart') else None),
         '{{RESOURCES_DATA}}': _jd(resources_for_mode(data.get('resources') or {'groups': [], 'updated': ''}, mode)),
     })
     # OKR placeholders — завжди замінюємо, навіть якщо okr=None (щоб не було JS syntax error)
@@ -3240,14 +3323,13 @@ if __name__ == '__main__':
         cal_col_map, _ = detect_month_columns(cal_pnl_rows)
         print(f"  Календар: col_map = {cal_col_map}")
 
-        row_income = get_row(cal_pnl_rows, 'доходи')
-        row_ebitda, ebitda_kw = get_row_any(cal_pnl_rows, [
-            'ebitda (операційний прибуток)',
-            'операційний прибуток (ebitda)',
-            'ebitda',
-        ])
-        row_bal_s  = get_row(cal_pnl_rows, 'залишок на початок місяця')
-        row_bal_e  = get_row(cal_pnl_rows, 'залишок на кінець місяця')
+        row_income = pnl_label_row(cal_pnl_rows, ['доходи'], exact=True)
+        # 🆕 2026-12-04: за назвою рядка — «Операційний прибуток (EBIT)» (раніше — «EBITDA …»)
+        _ebit_kws = ['операційний прибуток', 'ebitda (операційний прибуток)']
+        row_ebitda = pnl_label_row(cal_pnl_rows, _ebit_kws)
+        ebitda_kw = _ebit_kws if row_ebitda is not None else None
+        row_bal_s  = pnl_label_row(cal_pnl_rows, ['залишок на початок місяця'])
+        row_bal_e  = pnl_label_row(cal_pnl_rows, ['залишок на кінець місяця'])
         print(f"  Календар: рядки знайдено — доходи={row_income is not None}, "
               f"ebitda={row_ebitda is not None} (matched keyword: {ebitda_kw!r}), "
               f"bal_start={row_bal_s is not None}, bal_end={row_bal_e is not None}")
@@ -3262,7 +3344,7 @@ if __name__ == '__main__':
         # а не з _AllData_Sebest (там витрати порожні з грудня 2025, прибуток — випадкові значення).
         # Витрати = Дохід − EBITDA (як у Календарі управлінця); Прибуток = «Чистий прибуток».
         try:
-            row_net = get_row(cal_pnl_rows, 'чистий прибуток')
+            row_net = pnl_label_row(cal_pnl_rows, ['чистий прибуток'], exact=True)
             arr_net = _cal_extract_row_by_month(row_net, cal_col_map) if row_net else [None] * MONTH_COUNT
             for _k in ('income', 'expenses', 'profit'):
                 if not isinstance(data.get(_k), list) or len(data[_k]) != MONTH_COUNT:
@@ -3282,7 +3364,7 @@ if __name__ == '__main__':
             _rp = {}
             for key, kw in (('tov', 'дохід від продажу товарів тов'), ('fop', 'дохід від продажу товарів фоп'),
                             ('easy', 'дохід від продажу товарів easy')):
-                rr = get_row(cal_pnl_rows, kw)
+                rr = pnl_label_row(cal_pnl_rows, [kw])
                 _rp[key] = _cal_extract_row_by_month(rr, cal_col_map) if rr else [None] * MONTH_COUNT
             _rp['total'] = arr_income
             data['recon_pnl'] = {ym: {k: _rp[k][i] for k in _rp} for i, ym in enumerate(MONTH_ORDER)
@@ -3527,9 +3609,11 @@ if __name__ == '__main__':
     # ── 8. 🆕 Корисні ресурси (resources.json у репо) ─────────
     data['resources'] = load_resources()
     # 🆕 Собівартість з калькуляції 1С (cost_1c.json) — поверх P&L
-    data['cost_notes'] = apply_cost_1c(data)
-    # 🆕 2026-12-04: база калькулятора собівартості (лист _Cost_Base у P&L) — лише ТОП-версія і finance.json
+    # 🆕 2026-12-04: база калькулятора собівартості (лист _Cost_Base у P&L) — лише ТОП-версія і finance.json.
+    # Є база → «Собівартість 1 кг» і KPI = повна собівартість з бази, а 1С — точки для звірки (без підміни).
     data['cost_base'] = load_cost_base()
+    _has_base = apply_cost_from_base(data)
+    data['cost_notes'] = apply_cost_1c(data, markers_only=_has_base)
 
     # ── 9. 🆕 HR — лист «Плинність кадрів» (лише числа) ───────
     _hr_url = f"https://docs.google.com/spreadsheets/d/{HR_SHEET_ID}/edit#gid={HR_TURNOVER_GID}"

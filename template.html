@@ -1,7 +1,8 @@
 <!DOCTYPE html>
 <html lang="uk">
 <head>
-<!-- BUILD: 2026-12-04 — Фінанси: «🧮 Калькулятор собівартості 1 кг» (COST_BASE з листа _Cost_Base у P&L, лише ТОП): продукт, колір, котушка, період, ПДВ, перемикачі брак/НФ/логістика/переробка/ЗВВ/амортизація/адмін/збут, ціна → маржа; динаміка по місяцях. Формула = лист P&L і бот cost_calc.
+<!-- BUILD: 2026-12-04 b — Фінанси: «Собівартість 1 кг» = повна з бази калькулятора (COST_CHART; незакриті міс. блідо, матеріали пунктиром, 1С точками); KPI «Огляду» — повна, ост. закритий міс.; «Прибуток» тепер справді «Чистий прибуток» (generate.py).
+     BUILD: 2026-12-04 — Фінанси: «🧮 Калькулятор собівартості 1 кг» (COST_BASE з листа _Cost_Base у P&L, лише ТОП): продукт, колір, котушка, період, ПДВ, перемикачі брак/НФ/логістика/переробка/ЗВВ/амортизація/адмін/збут, ціна → маржа; динаміка по місяцях. Формула = лист P&L і бот cost_calc.
      BUILD: 2026-11-30 16:00 — Локація 4 (лінії 14–16): LOC_LINE_RANGES, фільтри Лок.4 / Л14–16 (виробництво по днях, завантаженість, тижневий аналіз, Лінії — також додано ЛОК. 3), кольори ліній, бейдж lb-loc4, НОРМЫ Лок4, DOWNTIME_LOCATIONS/WA_SOURCES.
      BUILD: 2026-11-27 15:30 — мобільна верстка (календар, звірка), FIN_PROFIT з P&L, знеособлення клієнтів.
      BUILD: 2026-11-27 14:20 — Продажі: картка «Звірка продажів · Журнал відвантажень ↔ P&L» (RECON_DATA, лише ТОП; клієнти знеособлені: Клієнт 1 / Клієнт 2), червоним — розбіжність >2%.
@@ -579,9 +580,9 @@ function allLocLines(){ var out = []; LOC_LINE_RANGES.forEach(function(r){ out =
     </div>
     <!-- KPI 6: Собівартість -->
     <div class="kpi-card" style="--accent-bar:var(--warn);padding:12px 14px">
-      <div class="kpi-label" style="font-size:9px">Собів-сть PETG</div>
+      <div class="kpi-label" style="font-size:9px">Собів-сть PETG · повна</div>
       <div class="kpi-value" id="ovKpi_cost" style="font-size:22px;color:var(--warn)">—</div>
-      <div class="kpi-unit" style="font-size:9px">грн/кг без ПДВ</div>
+      <div class="kpi-unit" style="font-size:9px">грн/кг без ПДВ · ост. закритий міс.</div>
       <div id="ovKpi_costDelta" class="kpi-delta" style="font-size:10px;margin-top:2px"></div>
     </div>
   </div>
@@ -1515,7 +1516,7 @@ function allLocLines(){ var out = []; LOC_LINE_RANGES.forEach(function(r){ out =
   <div class="section-title">Фінансовий аналіз</div>
   <div class="grid-2">
     <div class="card"><div class="card-header"><div><div class="card-title">Доход та Витрати</div><div class="card-subtitle">грн · пунктир = тренд</div></div></div><div class="cw-lg"><canvas id="incExpChart"></canvas></div></div>
-    <div class="card"><div class="card-header"><div><div class="card-title">Собівартість 1 кг</div><div class="card-subtitle">PETG та PLA, грн/кг · пунктир = тренд</div></div></div><div class="cw-lg"><canvas id="costPerKgChart"></canvas></div><div class="note-line" id="cpkNote" style="margin-top:6px"></div></div>
+    <div class="card"><div class="card-header"><div><div class="card-title">Собівартість 1 кг</div><div class="card-subtitle" id="cpkSub">PETG та PLA, грн/кг без ПДВ · повна (стовпчики) і матеріали (пунктир)</div></div></div><div class="cw-lg"><canvas id="costPerKgChart"></canvas></div><div class="note-line" id="cpkNote" style="margin-top:6px"></div></div>
   </div>
   <!-- 🆕 2026-12-04: Калькулятор собівартості 1 кг (дані — лист _Cost_Base у P&L, лише ТОП) -->
   <div class="card" id="ccCard" style="margin-top:14px">
@@ -2987,7 +2988,8 @@ const WASTE_PCT=W_PETG.map((v,i)=>v!==null&&W_PLA[i]!==null?+((v+W_PLA[i])/2).to
 const CPKG_PETG={{COST_PETG_KG}};
 const CPKG_PLA={{COST_PLA_KG}};
 const COST_NOTES={{COST_NOTES}};
-const COST_BASE={{COST_BASE}}; // 🆕 2026-12-04: база калькулятора собівартості (_Cost_Base у P&L), лише ТОП
+const COST_BASE={{COST_BASE}};
+const COST_CHART={{COST_CHART}}; // 🆕 2026-12-04 b: графік «Собівартість 1 кг» з бази калькулятора (лише ТОП) // 🆕 2026-12-04: база калькулятора собівартості (_Cost_Base у P&L), лише ТОП
 const RECON_DATA={{RECON_DATA}}; // 🆕 звірка журнал ↔ P&L (лише ТОП) // 🆕 примітки до собівартості (cost_1c.json)
 const FIN_INCOME=/*INCOME*/[null,null,null,null,null,null,null,null,null,null,null,null,null,null];
 const FIN_EXPENSES=/*EXPENSES*/[null,null,null,null,null,null,null,null,null,null,null,null,null,null];
@@ -4134,6 +4136,35 @@ function ccRender(){
       scales:{x:{stacked:true},y:{stacked:true,title:{display:true,text:'₴/кг'}}}}});
 }
 
+function renderCostChartFromBase(){
+  const C=COST_CHART, part=C.partial||[];
+  const has=i=>C.full_petg[i]!=null||C.full_pla[i]!=null||(C.c1_petg&&C.c1_petg[i]!=null);
+  const idx=MS.map((_,i)=>i).filter(i=>window.innerWidth>760?true:has(i));
+  const pick=a=>idx.map(i=>a?(a[i]==null?null:a[i]):null);
+  const lab=idx.map(i=>MS[i]+(part[i]?'*':''));
+  const col=(c,cf)=>idx.map(i=>part[i]?cf:c);
+  const closed=a=>(a||[]).filter((v,i)=>v!=null&&!part[i]);
+  const avg=a=>{const v=closed(a);return v.length?Math.round(v.reduce((x,y)=>x+y,0)/v.length):null;};
+  const aP=avg(C.full_petg), aL=avg(C.full_pla);
+  const valLbl={id:'ccValLbl',afterDatasetsDraw(ch){const x=ch.ctx;x.save();x.font='600 10px IBM Plex Mono,monospace';x.textAlign='center';x.textBaseline='bottom';
+    ch.data.datasets.forEach((ds,di)=>{if(ds.type!=='bar'||ch.getDatasetMeta(di).hidden)return;ch.getDatasetMeta(di).data.forEach((b,i)=>{const v=ds.data[i];if(v==null)return;
+      x.fillStyle=di===0?'#1d4ed8':'#8a7a00';x.fillText(String(Math.round(v)),b.x,b.y-2);});});x.restore();}};
+  const n=document.getElementById('cpkNote');
+  if(n) n.textContent='ℹ Стовпчики — повна собівартість (усі статті, без ПДВ) з бази калькулятора; * і блідий колір — місяць ще не закритий у P&L. '+
+    'Пунктир — лише матеріали (гранула + барвник + упаковка). Точки — калькуляція 1С (інша методика)'+((COST_NOTES&&COST_NOTES.length)?': '+COST_NOTES.join(' · '):'.');
+  const ds=[
+    {type:'bar',label:'PETG повна ₴/кг'+(aP?' · сер. '+aP:''),data:pick(C.full_petg),backgroundColor:col('rgba(71,180,255,.65)','rgba(71,180,255,.22)'),borderColor:'#2563eb',borderWidth:1,borderRadius:3},
+    {type:'bar',label:'PLA повна ₴/кг'+(aL?' · сер. '+aL:''),data:pick(C.full_pla),backgroundColor:col('rgba(200,180,0,.65)','rgba(200,180,0,.22)'),borderColor:'#c8b400',borderWidth:1,borderRadius:3},
+    {type:'line',label:'PETG матеріали',data:pick(C.mat_petg),borderColor:'rgba(37,99,235,.75)',borderDash:[5,4],borderWidth:1.5,pointRadius:2,fill:false,tension:0,spanGaps:true},
+    {type:'line',label:'PLA матеріали',data:pick(C.mat_pla),borderColor:'rgba(161,145,0,.75)',borderDash:[5,4],borderWidth:1.5,pointRadius:2,fill:false,tension:0,spanGaps:false}];
+  if(C.c1_petg&&C.c1_petg.some(v=>v!=null)) ds.push({type:'scatter',label:'1С PETG',data:pick(C.c1_petg),backgroundColor:'#0b2a78',pointStyle:'rectRot',pointRadius:6});
+  if(C.c1_pla&&C.c1_pla.some(v=>v!=null)) ds.push({type:'scatter',label:'1С PLA',data:pick(C.c1_pla),backgroundColor:'#4a4100',pointStyle:'rectRot',pointRadius:6});
+  const all=[].concat(C.full_petg,C.full_pla,C.mat_petg,C.mat_pla,C.c1_petg||[],C.c1_pla||[]).filter(v=>v!=null);
+  safeCreateChart('costPerKgChart',{plugins:[valLbl],data:{labels:lab,datasets:ds},
+    options:{responsive:true,maintainAspectRatio:false,layout:{padding:{top:18}},
+      plugins:{legend:{position:'top',labels:{boxWidth:12}},tooltip:{callbacks:{label:c=>c.raw==null?null:c.dataset.label+': '+(+c.raw).toFixed(2)+' ₴'}}},
+      scales:{x:GR,y:{...GR,min:all.length?Math.floor(Math.min(...all)*.85/50)*50:100,max:all.length?Math.ceil(Math.max(...all)*1.12/50)*50:400,ticks:{...GR.ticks,callback:v=>v+' ₴'}}}}});
+}
 function initCosts(){
   (function(){
     const fl=MS.filter((_,i)=>FIN_INCOME[i]!==null);
@@ -4148,6 +4179,8 @@ function initCosts(){
     ]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'top',labels:{boxWidth:12}}},scales:{x:GR,y:{...GR,ticks:{...GR.ticks,callback:v=>(v/1e6).toFixed(1)+'M'}}}}});
   })();
   (()=>{
+    // 🆕 2026-12-04 b: є база калькулятора → ПОВНА собівартість (незакриті міс. — блідо), матеріали — пунктир, 1С — точки
+    if(typeof COST_CHART!=='undefined'&&COST_CHART&&COST_CHART.full_petg){ renderCostChartFromBase(); return; }
     const petgVals=CPKG_PETG.filter(v=>v!==null);
     const plaVals=CPKG_PLA.filter(v=>v!==null);
     const avgPETG=petgVals.length?Math.round(petgVals.reduce((a,b)=>a+b,0)/petgVals.length):null;
