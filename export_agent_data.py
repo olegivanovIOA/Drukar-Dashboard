@@ -190,6 +190,15 @@ def export(data: dict, sales: dict | None, okr: dict | None, hm_labels, hm_data,
             "avg_price_pla": dict(zip(s.get("pla_price_labels") or [], s.get("pla_avg_price") or [])),
             "top_products_revenue": dict(zip(s.get("top_labels") or [], s.get("top_data") or [])),
             "calculator": {**(calc or {}), **(calc_ext or {})},
+            # 🆕 2026-12-04: база калькулятора собівартості 1 кг (лист _Cost_Base у P&L). Абсолютні суми й кг
+            # по місяцях × ПДВ; грн/кг рахує інструмент бота cost_calc (тією ж формулою, що й лист і дашборд).
+            "cost_calc": {
+                "about": "Рядок = місяць × ПДВ ('з ПДВ'/'без ПДВ'). kgP/kgL — вироблено PETG/PLA, кг; nfP/nfL, wP/wL — НФ і "
+                         "брак, кг; pGran*/pDye — ціни сировини грн/кг; pSpool/pBox/pBag/pGel/pLabel — упаковка грн/шт; "
+                         "norm* — норми кг/кг; zpVyr/elektro/komun/orenda/zvv/amort/adm/zbut/logSyr — суми статей ТОВ+ФОП "
+                         "за місяць, грн (ділити на kgP+kgL). status: done/partial.",
+                "base": data.get("cost_base") or [],
+            },
         })
 
     for name, fn in (("production", production), ("production_daily", production_daily), ("sales", sales_f),

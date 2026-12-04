@@ -3,6 +3,8 @@ generate.py — читает Google Sheets → генерирует index.html
 Поддерживает данные за любой месяц с Ноябрь 2025 по Декабрь 2026.
 Таблицы должны быть публичными (Поділитися → Всі з посиланням → Переглядач).
 
+BUILD: 2026-12-04 — калькулятор собівартості 1 кг: load_cost_base() читає прихований лист _Cost_Base з P&L
+       (його пише ПнЛ-скрипт щоночі) → COST_BASE (лише index.html/ТОП, у middle — []) і finance.json → cost_calc.
 BUILD: 2026-11-30 16:00 — Локація 4 (лінії 14–16): LINES_SHEET_ID4 у JOURNAL_SOURCES і НОРМЫ.
 BUILD: 2026-11-27 15:50 — Фінанси 2026 (дохід/витрати/чистий прибуток) з P&L; FIN_PROFIT більше не захардкоджений у шаблоні.
 BUILD: 2026-11-27 15:30 — mask_client_names(): назви клієнтів на сторінці → «Клієнт 1/2»; у звірці Easy → «Юрособа 3»; мобільна верстка.
@@ -2586,6 +2588,81 @@ def apply_cost_1c(data):
     return notes
 
 
+COST_BASE_SHEET = "_Cost_Base"
+# Ключі колонок _Cost_Base (у тому ж порядку, що пише ПнЛ-скрипт: COST_BASE_COLS) — заголовок → ключ.
+COST_BASE_COLS = [
+    ('idx', '№ міс.'), ('month', 'Місяць'), ('vat', 'ПДВ'), ('status', 'Статус міс.'),
+    ('kgP', 'PETG вироблено, кг'), ('kgL', 'PLA вироблено, кг'),
+    ('nfP', 'НФ PETG, кг'), ('nfL', 'НФ PLA, кг'), ('wP', 'Брак PETG, кг'), ('wL', 'Брак PLA, кг'),
+    ('pGranP', 'Гранула PETG, грн/кг'), ('pGranL', 'Гранула PLA, грн/кг'), ('pDye', 'Барвник, грн/кг'),
+    ('pSpool', 'Котушка, грн/шт'), ('pBox', 'Коробка, грн/шт'), ('pBag', 'Пакет, грн/шт'),
+    ('pGel', 'Силікагель, грн/шт'), ('pLabel', 'Наліпка, грн/шт'),
+    ('normGranP', 'Норма гранули PETG, кг/кг'), ('normDyeP', 'Норма барвника PETG, кг/кг'),
+    ('normGranL', 'Норма гранули PLA, кг/кг'), ('normDyeL', 'Норма барвника PLA, кг/кг'),
+    ('zpVyr', 'ЗП+податки виробництво (ТОВ+ФОП), грн'), ('elektro', 'Електроенергія, грн'),
+    ('komun', 'Комунальні\\Охорона, грн'), ('orenda', 'Оренда приміщення+обладнання, грн'),
+    ('zvv', 'Загальновиробничі (ЗВВ), грн'), ('amort', 'Амортизація ТОВ (1С) + кап. витрати ФОП, грн'),
+    ('adm', 'Адмін/управлінські: ЗП адмін, адмін. витрати, РКО, інші, грн'),
+    ('zbut', 'Збут: ЗП маркетинг, маркетинг, логістика ГП, грн'), ('logSyr', 'Логістика сировини, грн'),
+]
+
+
+def _cb_num(v):
+    """Число з _Cost_Base. ПнЛ-скрипт пише суми цілими без розділювачів ('0'), а ціни/норми — рівно
+    4 знаки ('0.0000'), тож кома тут — лише десяткова (uk-локаль) або тисячі разом із крапкою."""
+    s = str(v if v is not None else '').strip().replace('\xa0', '').replace(' ', '')
+    if not s:
+        return 0.0
+    if ',' in s and '.' in s:
+        s = s.replace(',', '')
+    else:
+        s = s.replace(',', '.')
+    try:
+        return float(s)
+    except ValueError:
+        return 0.0
+
+
+def load_cost_base():
+    """🆕 2026-12-04: база «Калькулятора собівартості» з файлу P&L (прихований лист _Cost_Base, оновлює
+    ПнЛ-скрипт щоночі): по рядку на місяць × ПДВ, абсолютні суми й кг. Повертає список dict або []."""
+    pnl_id = os.environ.get('PNL_SHEET_ID', '1kIwx30hqxuT7HDq0fq7shxyxvwv2zO3V2aP_ey0NtFw')
+    try:
+        rows = fetch_csv(pnl_id, COST_BASE_SHEET)
+    except Exception as e:
+        print(f"  WARNING {COST_BASE_SHEET}: {e}")
+        return []
+    if not rows or len(rows) < 2:
+        print(f"  {COST_BASE_SHEET}: порожньо (ПнЛ-скрипт ще не створив базу?)")
+        return []
+    hdr = [str(h).strip() for h in rows[0]]
+    by_label = {lab: key for key, lab in COST_BASE_COLS}
+    colkey = [by_label.get(h) for h in hdr]
+    if sum(1 for k in colkey if k) < len(COST_BASE_COLS) - 2:
+        if len(hdr) >= len(COST_BASE_COLS):           # заголовки змінились — пробуємо за позицією
+            colkey = [k for k, _ in COST_BASE_COLS] + [None] * (len(hdr) - len(COST_BASE_COLS))
+            print(f"  ⚠ {COST_BASE_SHEET}: заголовки не впізнано — читаю за позицією")
+        else:
+            print(f"  WARNING {COST_BASE_SHEET}: невідомий формат ({len(hdr)} колонок)")
+            return []
+    text_keys = {'month', 'vat', 'status'}
+    out = []
+    for r in rows[1:]:
+        rec = {}
+        for ci, k in enumerate(colkey):
+            if not k:
+                continue
+            v = r[ci] if ci < len(r) else ''
+            rec[k] = str(v).strip() if k in text_keys else _cb_num(v)
+        if not rec.get('idx') or rec.get('vat') not in ('з ПДВ', 'без ПДВ'):
+            continue
+        rec['idx'] = int(rec['idx'])
+        out.append(rec)
+    out.sort(key=lambda x: (x['vat'], x['idx']))
+    print(f"  {COST_BASE_SHEET}: {len(out)} рядків ({sorted({r['idx'] for r in out})})")
+    return out
+
+
 def build_recon(pnl, jr):
     """Рядки звірки по місяцях 2026: журнал (Клієнт 1, Роздріб, Клієнт 2) ↔ P&L (ТОВ, ФОП, Easy, Доходи).
     Пари: Клієнт 2↔Юрособа 3, Клієнт 1+Роздріб↔ТОВ+ФОП, Разом↔Доходи. Δ% = (журнал − P&L) / P&L."""
@@ -2969,6 +3046,7 @@ def generate(data, calc, calc_ext, sales=None, okr=None, hm_labels=None, hm_data
         '{{HR_DATA}}':        _jd(data.get('hr') or {'months': [], 'error': 'дані не завантажено', 'source_url': ''}),
         '{{RECON_DATA}}': _jd(data.get('recon') or [] if mode == 'top' else []),
         '{{COST_NOTES}}': _jd(data.get('cost_notes') or []),
+        '{{COST_BASE}}': _jd(data.get('cost_base') or [] if mode == 'top' else []),   # 🆕 калькулятор собівартості (лише ТОП)
         '{{RESOURCES_DATA}}': _jd(resources_for_mode(data.get('resources') or {'groups': [], 'updated': ''}, mode)),
     })
     # OKR placeholders — завжди замінюємо, навіть якщо okr=None (щоб не було JS syntax error)
@@ -3450,6 +3528,8 @@ if __name__ == '__main__':
     data['resources'] = load_resources()
     # 🆕 Собівартість з калькуляції 1С (cost_1c.json) — поверх P&L
     data['cost_notes'] = apply_cost_1c(data)
+    # 🆕 2026-12-04: база калькулятора собівартості (лист _Cost_Base у P&L) — лише ТОП-версія і finance.json
+    data['cost_base'] = load_cost_base()
 
     # ── 9. 🆕 HR — лист «Плинність кадрів» (лише числа) ───────
     _hr_url = f"https://docs.google.com/spreadsheets/d/{HR_SHEET_ID}/edit#gid={HR_TURNOVER_GID}"

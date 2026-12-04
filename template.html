@@ -1,7 +1,8 @@
 <!DOCTYPE html>
 <html lang="uk">
 <head>
-<!-- BUILD: 2026-11-30 16:00 — Локація 4 (лінії 14–16): LOC_LINE_RANGES, фільтри Лок.4 / Л14–16 (виробництво по днях, завантаженість, тижневий аналіз, Лінії — також додано ЛОК. 3), кольори ліній, бейдж lb-loc4, НОРМЫ Лок4, DOWNTIME_LOCATIONS/WA_SOURCES.
+<!-- BUILD: 2026-12-04 — Фінанси: «🧮 Калькулятор собівартості 1 кг» (COST_BASE з листа _Cost_Base у P&L, лише ТОП): продукт, колір, котушка, період, ПДВ, перемикачі брак/НФ/логістика/переробка/ЗВВ/амортизація/адмін/збут, ціна → маржа; динаміка по місяцях. Формула = лист P&L і бот cost_calc.
+     BUILD: 2026-11-30 16:00 — Локація 4 (лінії 14–16): LOC_LINE_RANGES, фільтри Лок.4 / Л14–16 (виробництво по днях, завантаженість, тижневий аналіз, Лінії — також додано ЛОК. 3), кольори ліній, бейдж lb-loc4, НОРМЫ Лок4, DOWNTIME_LOCATIONS/WA_SOURCES.
      BUILD: 2026-11-27 15:30 — мобільна верстка (календар, звірка), FIN_PROFIT з P&L, знеособлення клієнтів.
      BUILD: 2026-11-27 14:20 — Продажі: картка «Звірка продажів · Журнал відвантажень ↔ P&L» (RECON_DATA, лише ТОП; клієнти знеособлені: Клієнт 1 / Клієнт 2), червоним — розбіжність >2%.
      BUILD: 2026-11-27 14:10 — Фінанси: примітка під «Собівартість 1 кг» (COST_NOTES з cost_1c.json — калькуляція 1С).
@@ -155,6 +156,19 @@ function allLocLines(){ var out = []; LOC_LINE_RANGES.forEach(function(r){ out =
   .calc-label{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--muted);flex:1}
   .calc-input{background:var(--surface2);border:1px solid var(--border);border-radius:4px;padding:6px 10px;color:var(--text);font-family:'IBM Plex Mono',monospace;font-size:12px;width:110px;text-align:right;transition:border-color .2s;outline:none}
   .calc-input:focus{border-color:var(--accent)}
+  /* 🆕 2026-12-04: калькулятор собівартості (Фінанси) */
+  .cc-controls{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
+  .cc-kpis{display:grid;grid-template-columns:repeat(4,minmax(140px,1fr));gap:10px;margin-top:12px}
+  .cc-kpis .kpi-card{padding:10px 12px}
+  .cc-kpis .kpi-value{font-size:26px}
+  .cc-table{width:100%;border-collapse:collapse;font-family:'IBM Plex Mono',monospace;font-size:11px}
+  .cc-table th,.cc-table td{padding:4px 6px;border-bottom:1px solid var(--border);text-align:right;white-space:nowrap}
+  .cc-table th:first-child,.cc-table td:first-child{text-align:left;white-space:normal}
+  .cc-table th{color:var(--muted);font-weight:600;font-size:10px;text-transform:uppercase;letter-spacing:.5px}
+  .cc-table tr.cc-off td{color:#b6bdc9}
+  .cc-table tr.cc-total td{font-weight:700;color:var(--accent);border-top:2px solid var(--accent)}
+  .cc-table tr.cc-sub td{color:var(--muted);font-style:italic}
+  @media(max-width:760px){.cc-kpis{grid-template-columns:repeat(2,1fr)}}
   .calc-result-row{display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-top:1px solid var(--border);margin-top:4px}
   .calc-result-label{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--muted)}
   .calc-result-val{font-family:'Bebas Neue',sans-serif;font-size:26px;color:var(--text);letter-spacing:1px}
@@ -1502,6 +1516,29 @@ function allLocLines(){ var out = []; LOC_LINE_RANGES.forEach(function(r){ out =
   <div class="grid-2">
     <div class="card"><div class="card-header"><div><div class="card-title">Доход та Витрати</div><div class="card-subtitle">грн · пунктир = тренд</div></div></div><div class="cw-lg"><canvas id="incExpChart"></canvas></div></div>
     <div class="card"><div class="card-header"><div><div class="card-title">Собівартість 1 кг</div><div class="card-subtitle">PETG та PLA, грн/кг · пунктир = тренд</div></div></div><div class="cw-lg"><canvas id="costPerKgChart"></canvas></div><div class="note-line" id="cpkNote" style="margin-top:6px"></div></div>
+  </div>
+  <!-- 🆕 2026-12-04: Калькулятор собівартості 1 кг (дані — лист _Cost_Base у P&L, лише ТОП) -->
+  <div class="card" id="ccCard" style="margin-top:14px">
+    <div class="card-header"><div><div class="card-title">🧮 Калькулятор собівартості 1 кг</div>
+      <div class="card-subtitle">повна собівартість за статтями · дані з P&L (оновлюється щоночі) · переробка й накладні = сума за період ÷ вироблені кг PETG+PLA</div></div></div>
+    <div id="ccEmpty" class="note-line" style="display:none;padding:8px 0"></div>
+    <div id="ccBody">
+      <div class="cc-controls">
+        <span class="pf-lbl">Продукт</span><select class="filter-select" id="ccProduct"><option>PETG</option><option>PLA</option></select>
+        <span class="pf-lbl">Колір</span><select class="filter-select" id="ccColor"><option value="black">Чорний (з барвником)</option><option value="nodye">Без барвника</option></select>
+        <span class="pf-lbl">Котушка, кг</span><input class="calc-input" id="ccSpool" type="number" min="0.1" step="0.5" value="3" style="width:70px">
+        <span class="pf-lbl">Період</span><select class="filter-select" id="ccFrom"></select><span class="pf-lbl">—</span><select class="filter-select" id="ccTo"></select>
+        <span class="pf-lbl">ПДВ</span><select class="filter-select" id="ccVat"><option>без ПДВ</option><option>з ПДВ</option></select>
+        <span class="pf-lbl">Ціна продажу, ₴/кг</span><input class="calc-input" id="ccPrice" type="number" min="0" step="1" placeholder="—" style="width:90px">
+      </div>
+      <div class="cc-controls" id="ccToggles" style="margin-top:8px"></div>
+      <div class="cc-kpis" id="ccKpis"></div>
+      <div class="grid-2" style="margin-top:10px">
+        <div><table class="cc-table" id="ccTable"></table></div>
+        <div><div class="cw-lg"><canvas id="ccMonthChart"></canvas></div>
+          <div class="note-line" style="margin-top:6px">Динаміка по місяцях — той самий продукт і ті самі перемикачі; місяці зі статусом «partial» ще не закриті в P&L.</div></div>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -2950,6 +2987,7 @@ const WASTE_PCT=W_PETG.map((v,i)=>v!==null&&W_PLA[i]!==null?+((v+W_PLA[i])/2).to
 const CPKG_PETG={{COST_PETG_KG}};
 const CPKG_PLA={{COST_PLA_KG}};
 const COST_NOTES={{COST_NOTES}};
+const COST_BASE={{COST_BASE}}; // 🆕 2026-12-04: база калькулятора собівартості (_Cost_Base у P&L), лише ТОП
 const RECON_DATA={{RECON_DATA}}; // 🆕 звірка журнал ↔ P&L (лише ТОП) // 🆕 примітки до собівартості (cost_1c.json)
 const FIN_INCOME=/*INCOME*/[null,null,null,null,null,null,null,null,null,null,null,null,null,null];
 const FIN_EXPENSES=/*EXPENSES*/[null,null,null,null,null,null,null,null,null,null,null,null,null,null];
@@ -3100,7 +3138,7 @@ function initTab(id){
   if(id==='production') safeInit(id, initProduction);
   if(id==='ito') safeInit(id, initIto);
   else if(id==='quality') safeInit(id, initQuality);
-  else if(id==='costs') safeInit(id, ()=>requestAnimationFrame(()=>{initCosts();}));
+  else if(id==='costs') safeInit(id, ()=>requestAnimationFrame(()=>{initCosts(); try{costCalcInit();}catch(e){console.warn('[costCalc]',e);}}));
   else if(id==='operators') safeInit(id, ()=>{
     const opMonths = Object.keys(OP_BY_MONTH).sort();
     const curYm = new Date().toISOString().slice(0,7);
@@ -3979,6 +4017,122 @@ function initQuality(){
   buildQCharts();
 }
 
+
+// ══════════ 🆕 2026-12-04: КАЛЬКУЛЯТОР СОБІВАРТОСТІ 1 КГ ══════════
+// Та сама формула, що в листі «Калькулятор собівартості» (P&L) і в інструменті бота cost_calc:
+//  сировина = норма × середньозважена ціна; барвник; упаковка ÷ вага котушки; брак/НФ = частка × (гран+барв);
+//  статті витрат = Σ за період (ТОВ+ФОП) ÷ вироблені кг PETG+PLA.
+const CC_MONTHS=['Січень','Лютий','Березень','Квітень','Травень','Червень','Липень','Серпень','Вересень','Жовтень','Листопад','Грудень'];
+const CC_PACK=[['pSpool',1,'Котушка'],['pBox',1/3,'Коробка (на 3 котушки)'],['pBag',1,'Пакет'],['pGel',1,'Силікагель'],['pLabel',1,'Наліпка']];
+const CC_TOGGLES=[['brak','Брак'],['nf','НФ'],['logSyr','Логістика сировини'],['pererob','Переробка'],['zvv','ЗВВ'],['amort','Амортизація'],['adm','Адмін/УМА'],['zbut','Збут']];
+let ccState={on:{brak:1,nf:1,logSyr:1,pererob:1,zvv:1,amort:1,adm:1,zbut:1}};
+function ccCompute(o){
+  const rows=(COST_BASE||[]).filter(r=>r.vat===o.vat&&r.idx>=o.from&&r.idx<=o.to);
+  const S=k=>rows.reduce((a,r)=>a+(+r[k]||0),0);
+  const avg=k=>{const v=rows.map(r=>+r[k]||0).filter(x=>x>0);return v.length?v.reduce((a,b)=>a+b,0)/v.length:0;};
+  const isP=o.product==='PETG', kgK=isP?'kgP':'kgL';
+  const wavg=(pk)=>{const w=S(kgK);return w>0?rows.reduce((a,r)=>a+(+r[pk]||0)*(+r[kgK]||0),0)/w:avg(pk);};
+  const ktot=S('kgP')+S('kgL'), kpl=S(kgK);
+  const per=keys=>ktot>0?keys.reduce((a,k)=>a+S(k),0)/ktot:0;
+  const on=o.on||{};
+  const gran=(isP?avg('normGranP'):avg('normGranL'))*wavg(isP?'pGranP':'pGranL');
+  const dye=o.color==='nodye'?0:(isP?avg('normDyeP'):avg('normDyeL'))*avg('pDye');
+  const spool=Math.max(+o.spool||0,0.0001);
+  const pack=CC_PACK.reduce((a,[k,q])=>a+q*avg(k),0)/spool;
+  const brakRate=kpl>0?S(isP?'wP':'wL')/kpl:0, nfRate=kpl>0?S(isP?'nfP':'nfL')/kpl:0;
+  const L=[
+    ['gran','Гранула (норма × середньозважена ціна)',gran,1,'mat'],
+    ['dye','Барвник',dye,1,'mat'],
+    ['pack','Упаковка (÷ вага котушки)',pack,1,'pack'],
+    ['brak','Брак — втрати сировини ('+(brakRate*100).toFixed(2)+'%)',brakRate*(gran+dye),on.brak,'loss'],
+    ['nf','НФ — втрати сировини ('+(nfRate*100).toFixed(2)+'%)',nfRate*(gran+dye),on.nf,'loss'],
+    ['logSyr','Логістика сировини',per(['logSyr']),on.logSyr,'log'],
+    ['zpVyr','ЗП + податки виробництво',per(['zpVyr']),on.pererob,'conv'],
+    ['elektro','Електроенергія',per(['elektro']),on.pererob,'conv'],
+    ['komun','Комунальні \\ охорона',per(['komun']),on.pererob,'conv'],
+    ['orenda','Оренда (приміщення + обладнання)',per(['orenda']),on.pererob,'conv'],
+    ['zvv','Загальновиробничі (ЗВВ)',per(['zvv']),on.zvv,'ovh'],
+    ['amort','Амортизація (ТОВ 1С + кап. витрати ФОП)',per(['amort']),on.amort,'ovh'],
+    ['adm','Адмін/управлінські (УМА)',per(['adm']),on.adm,'sga'],
+    ['zbut','Збут (маркетинг, логістика ГП)',per(['zbut']),on.zbut,'sga'],
+  ].map(([k,lab,v,inc,grp])=>({k,lab,v:v||0,inc:!!inc,grp}));
+  const total=L.reduce((a,x)=>a+(x.inc?x.v:0),0);
+  const variable=L.filter(x=>x.inc&&['mat','pack','loss','log'].includes(x.grp)).reduce((a,x)=>a+x.v,0);
+  const st=rows.map(r=>r.status);
+  return {layers:L,total,variable,ktot,kpl,rows:rows.length,status:st,brakRate,nfRate};
+}
+function ccFmt(v,d){return v==null||isNaN(v)?'—':(+v).toLocaleString('uk-UA',{minimumFractionDigits:d==null?2:d,maximumFractionDigits:d==null?2:d});}
+function ccOpts(){
+  return {product:document.getElementById('ccProduct').value,color:document.getElementById('ccColor').value,
+    spool:parseFloat(String(document.getElementById('ccSpool').value).replace(',','.'))||3,
+    from:+document.getElementById('ccFrom').value,to:+document.getElementById('ccTo').value,
+    vat:document.getElementById('ccVat').value,price:parseFloat(String(document.getElementById('ccPrice').value).replace(',','.'))||0,on:ccState.on};
+}
+function costCalcInit(){
+  const card=document.getElementById('ccCard'); if(!card) return;
+  const base=(typeof COST_BASE!=='undefined'&&COST_BASE)||[];
+  if(!base.length){
+    document.getElementById('ccBody').style.display='none';
+    const e=document.getElementById('ccEmpty'); e.style.display='block';
+    e.textContent=(typeof DASHBOARD_MODE!=='undefined'&&DASHBOARD_MODE!=='top')?'Калькулятор доступний лише в ТОП-версії.':
+      'ℹ Дані калькулятора з’являться після нічного оновлення P&L (прихований лист _Cost_Base у файлі P&L).';
+    return;
+  }
+  if(card.dataset.ready){ccRender();return;}
+  card.dataset.ready='1';
+  const idxs=[...new Set(base.map(r=>r.idx))].sort((a,b)=>a-b);
+  const done=[...new Set(base.filter(r=>r.status==='done').map(r=>r.idx))].sort((a,b)=>a-b);
+  const opt=i=>'<option value="'+i+'">'+CC_MONTHS[i-1]+'</option>';
+  const f=document.getElementById('ccFrom'), t=document.getElementById('ccTo');
+  f.innerHTML=t.innerHTML=idxs.map(opt).join('');
+  const last=done.length?done[done.length-1]:idxs[idxs.length-1];
+  const firstDef=done.length?done[Math.max(0,done.length-3)]:idxs[0];
+  f.value=firstDef; t.value=last;
+  document.getElementById('ccToggles').innerHTML='<span class="pf-lbl">Включити:</span>'+CC_TOGGLES.map(([k,l])=>
+    '<button class="month-btn'+(ccState.on[k]?' active':'')+'" data-cc="'+k+'">'+l+'</button>').join('')+
+    '<button class="month-btn" data-cc="_onlymat" title="Лише сировина, барвник і упаковка">Лише матеріали</button>'+
+    '<button class="month-btn" data-cc="_all">Повна</button>';
+  document.querySelectorAll('#ccToggles [data-cc]').forEach(b=>b.addEventListener('click',()=>{
+    const k=b.dataset.cc;
+    if(k==='_onlymat'||k==='_all'){CC_TOGGLES.forEach(([kk])=>ccState.on[kk]=k==='_all'?1:0);}
+    else ccState.on[k]=ccState.on[k]?0:1;
+    document.querySelectorAll('#ccToggles [data-cc]').forEach(x=>{const kk=x.dataset.cc;if(kk[0]!=='_')x.classList.toggle('active',!!ccState.on[kk]);});
+    ccRender();
+  }));
+  ['ccProduct','ccColor','ccSpool','ccFrom','ccTo','ccVat','ccPrice'].forEach(id=>{
+    const el=document.getElementById(id); el.addEventListener('change',ccRender); el.addEventListener('input',ccRender);
+  });
+  ccRender();
+}
+function ccRender(){
+  const o=ccOpts(); if(o.from>o.to){const x=o.from;o.from=o.to;o.to=x;}
+  const r=ccCompute(o), sp=o.spool;
+  const margin=o.price>0?o.price-r.total:null, mpct=o.price>0?(o.price-r.total)/o.price:null;
+  const kp=(lab,val,unit,col)=>'<div class="kpi-card" style="--accent-bar:'+(col||'var(--accent)')+'"><div class="kpi-label">'+lab+'</div><div class="kpi-value">'+val+'</div><div class="kpi-unit">'+unit+'</div></div>';
+  const partial=r.status.some(s=>s!=='done');
+  document.getElementById('ccKpis').innerHTML=
+    kp('Собівартість 1 кг',ccFmt(r.total),'₴/кг · '+o.product+' · '+o.vat)+
+    kp('На котушку '+ccFmt(sp,sp%1?1:0)+' кг',ccFmt(r.total*sp),'₴/шт')+
+    kp('Змінні (сировина+упак.+втрати)',ccFmt(r.variable),'₴/кг · '+(r.total?Math.round(r.variable/r.total*100):0)+'% від повної','#0ea5e9')+
+    (margin!=null?kp('Маржа',ccFmt(margin),'₴/кг · '+(mpct*100).toFixed(1)+'% від ціни',margin>=0?'var(--good)':'var(--bad)')
+      :kp('Вироблено за період',ccFmt(r.ktot,0),'кг PETG+PLA'+(partial?' · ⚠ є незакриті міс.':''),'#94a3b8'));
+  const rows=r.layers.map(x=>'<tr class="'+(x.inc?'':'cc-off')+'"><td>'+x.lab+(x.inc?'':' <span style="font-size:9px">(викл.)</span>')+'</td><td>'+ccFmt(x.v)+'</td><td>'+ccFmt(x.v*sp)+'</td><td>'+(x.inc&&r.total?(x.v/r.total*100).toFixed(1)+'%':'—')+'</td></tr>').join('');
+  document.getElementById('ccTable').innerHTML='<tr><th>Стаття</th><th>₴/кг</th><th>₴/котушку</th><th>%</th></tr>'+rows+
+    '<tr class="cc-total"><td>СОБІВАРТІСТЬ РАЗОМ</td><td>'+ccFmt(r.total)+'</td><td>'+ccFmt(r.total*sp)+'</td><td>100%</td></tr>'+
+    '<tr class="cc-sub"><td>Вироблено за період, кг (усі / '+o.product+')</td><td colspan="3">'+ccFmt(r.ktot,0)+' / '+ccFmt(r.kpl,0)+'</td></tr>';
+  // динаміка по місяцях: стовпчики за групами статей
+  const idxs=[...new Set((COST_BASE||[]).filter(x=>x.vat===o.vat).map(x=>x.idx))].sort((a,b)=>a-b);
+  const GR=[['mat','Сировина+барвник','rgba(37,99,235,.75)'],['pack','Упаковка','rgba(14,165,233,.7)'],['loss','Брак+НФ','rgba(220,38,38,.7)'],
+            ['log','Логістика сир.','rgba(148,163,184,.8)'],['conv','Переробка','rgba(249,115,22,.75)'],['ovh','ЗВВ+амортизація','rgba(217,119,6,.55)'],['sga','Адмін+збут','rgba(100,116,139,.6)']];
+  const per=idxs.map(i=>ccCompute({...o,from:i,to:i}));
+  const ds=GR.map(([g,lab,c])=>({type:'bar',label:lab,backgroundColor:c,stack:'s',
+    data:per.map(p=>p.kpl>0||g==='conv'||g==='ovh'||g==='sga'||g==='log'?Math.round(p.layers.filter(x=>x.grp===g&&x.inc).reduce((a,x)=>a+x.v,0)*100)/100:null)}));
+  ds.push({type:'line',label:'Разом',data:per.map(p=>p.ktot>0?Math.round(p.total*100)/100:null),borderColor:'#1a202c',backgroundColor:'#1a202c',pointRadius:3,borderWidth:1.5,fill:false,tension:0});
+  safeCreateChart('ccMonthChart',{data:{labels:idxs.map((i,k)=>CC_MONTHS[i-1].slice(0,3)+(per[k].status.some(s=>s!=='done')?'*':'')),datasets:ds},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'top',labels:{boxWidth:10,font:{size:10}}},
+      tooltip:{callbacks:{label:c=>c.raw==null?null:c.dataset.label+': '+ccFmt(c.raw)+' ₴/кг'}}},
+      scales:{x:{stacked:true},y:{stacked:true,title:{display:true,text:'₴/кг'}}}}});
+}
 
 function initCosts(){
   (function(){
